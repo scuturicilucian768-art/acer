@@ -195,25 +195,8 @@
   }
   // imagini desenate cu AI: caracterul aplicației, poziția de start (stânga) și de final (dreapta)
   const EXIMG = {}; // gol: exercițiile folosesc omulețul simplu
-  // clipuri video (cu sunet): m = bărbat, f = femeie; p = poza de început
-  const EXVID = { ex_squat: { m: 'img/ex/squat-barbat.mp4', p: 'img/ex/squat-barbat.jpg' } };
-  let SND = false; try { SND = localStorage.getItem('fetSnd') === '1'; } catch (e) {}
-  function exVid(ex) { const x = EXVID[ex.id]; if (!x) return null; const v = (CH && CH.F ? x.f || x.m : x.m || x.f); return v ? { v, p: x.p || '' } : null; }
-  function vidEl(ex, o) {
-    const x = exVid(ex), nm = String(ex.name || '').replace(/"/g, '');
-    if (o.still) return `<div class="fig exvid still" role="img" aria-label="Exemplu: ${nm}" style="${o.style || ''}"><img src="${x.p}" alt="" loading="lazy"></div>`;
-    return `<div class="fig exvid" style="${o.style || ''}"><video src="${x.v}" poster="${x.p}" ${SND ? '' : 'muted '}loop playsinline autoplay preload="metadata" aria-label="Exemplu: ${nm}"></video><button type="button" class="snd" aria-label="${SND ? 'Oprește sunetul' : 'Pornește sunetul'}">${SND ? '🔊' : '🔇'}</button></div>`;
-  }
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('.exvid .snd'); if (!b) return; e.stopPropagation();
-    const v = b.parentElement.querySelector('video'); SND = v.muted; v.muted = !SND; if (SND) { v.currentTime = 0; v.play().catch(() => {}); }
-    try { localStorage.setItem('fetSnd', SND ? '1' : '0'); } catch (e2) {}
-    document.querySelectorAll('.exvid .snd').forEach((x) => { x.textContent = SND ? '🔊' : '🔇'; x.setAttribute('aria-label', SND ? 'Oprește sunetul' : 'Pornește sunetul'); });
-    document.querySelectorAll('.exvid video').forEach((x) => { if (x !== v) x.muted = true; });
-  });
   function exImg(ex) { const x = EXIMG[ex.id]; if (!x) return ''; return (CH && CH.F ? x.f || x.m : x.m || x.f) || ''; }
   function figure(ex, o = {}) {
-    if (exVid(ex)) return vidEl(ex, o);
     const im = exImg(ex);
     if (im) { const two = Array.isArray(im); return `<div class="fig exai${two ? ' two' : ''}${o.still ? ' still' : ''}" role="img" aria-label="Exemplu: ${String(ex.name || '').replace(/"/g, '')}" style="--u:url('${two ? im[0] : im}');--v:url('${two ? im[1] : im}');${o.style || ''}"><i class="a"></i><i class="b"></i></div>`; }
     const pat = patFor(ex), id = 'f' + Math.random().toString(36).slice(2, 8);
