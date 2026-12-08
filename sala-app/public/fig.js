@@ -195,8 +195,17 @@
   }
   // imagini desenate cu AI: caracterul aplicației, poziția de start (stânga) și de final (dreapta)
   const EXIMG = {}; // gol: exercițiile folosesc omulețul simplu
+  // clipuri video (fără sunet): m = bărbat, f = femeie; p = poza de început
+  const EXVID = { ex_squat: { m: 'img/ex/squat-barbat.mp4', p: 'img/ex/squat-barbat.jpg' } };
+  function exVid(ex) { const x = EXVID[ex.id]; if (!x) return null; const v = (CH && CH.F ? x.f || x.m : x.m || x.f); return v ? { v, p: x.p || '' } : null; }
+  function vidEl(ex, o) {
+    const x = exVid(ex), nm = String(ex.name || '').replace(/"/g, '');
+    if (o.still || reduce()) return `<div class="fig exvid" role="img" aria-label="Exemplu: ${nm}" style="${o.style || ''}"><img src="${x.p}" alt="" loading="lazy"></div>`;
+    return `<div class="fig exvid" role="img" aria-label="Exemplu: ${nm}" style="${o.style || ''}"><video src="${x.v}" poster="${x.p}" muted loop playsinline autoplay preload="metadata" disablepictureinpicture></video></div>`;
+  }
   function exImg(ex) { const x = EXIMG[ex.id]; if (!x) return ''; return (CH && CH.F ? x.f || x.m : x.m || x.f) || ''; }
   function figure(ex, o = {}) {
+    if (exVid(ex)) return vidEl(ex, o);
     const im = exImg(ex);
     if (im) { const two = Array.isArray(im); return `<div class="fig exai${two ? ' two' : ''}${o.still ? ' still' : ''}" role="img" aria-label="Exemplu: ${String(ex.name || '').replace(/"/g, '')}" style="--u:url('${two ? im[0] : im}');--v:url('${two ? im[1] : im}');${o.style || ''}"><i class="a"></i><i class="b"></i></div>`; }
     const pat = patFor(ex), id = 'f' + Math.random().toString(36).slice(2, 8);
