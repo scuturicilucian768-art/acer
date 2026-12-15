@@ -196,3 +196,40 @@ textarea.input{min-height:90px;resize:vertical}
 .rv-tip{display:flex;gap:10px;padding:14px;border-radius:16px;background:rgba(255,194,61,.12);border:1px solid rgba(255,194,61,.35);margin-bottom:14px;line-height:1.45}
 .rv-tip.ok{background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.35)}
 @media (prefers-reduced-motion:reduce){.rv-cue.warn,.rv-guide .sil,.rv-cd.on{animation:none}}
+
+/* Christmas Golden Ticket */
+.gt{margin-top:12px;background:#0f1310;border:1px solid var(--line2);border-radius:22px;padding:18px 18px 14px;text-align:center}
+.gtk{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.gth{margin:6px 0 12px;color:var(--acc);font-size:clamp(22px,6.4vw,30px);font-weight:900;text-transform:uppercase;line-height:1.05;padding:0}
+.gtart{position:relative;height:170px;border-radius:16px;overflow:hidden;background:radial-gradient(120% 90% at 30% 60%,#262a2a,#141617);margin-bottom:14px}
+.gtart .sn i{position:absolute;width:5px;height:5px;border-radius:50%;background:#d6a64a;opacity:.7;animation:gtfall 7s linear infinite}
+.gtart .sn i:nth-child(odd){width:3px;height:3px}
+.gtart .sn i:nth-child(1){left:8%;animation-delay:-1s}.gtart .sn i:nth-child(2){left:17%;animation-delay:-4s}.gtart .sn i:nth-child(3){left:26%;animation-delay:-2.5s}.gtart .sn i:nth-child(4){left:35%;animation-delay:-6s}.gtart .sn i:nth-child(5){left:44%;animation-delay:-.5s}.gtart .sn i:nth-child(6){left:53%;animation-delay:-3.3s}.gtart .sn i:nth-child(7){left:62%;animation-delay:-5.2s}.gtart .sn i:nth-child(8){left:71%;animation-delay:-1.7s}.gtart .sn i:nth-child(9){left:80%;animation-delay:-4.6s}.gtart .sn i:nth-child(10){left:89%;animation-delay:-2s}.gtart .sn i:nth-child(11){left:13%;animation-delay:-5.8s}.gtart .sn i:nth-child(12){left:49%;animation-delay:-6.6s}.gtart .sn i:nth-child(13){left:67%;animation-delay:-.2s}.gtart .sn i:nth-child(14){left:93%;animation-delay:-3.9s}
+@keyframes gtfall{from{transform:translateY(-10px)}to{transform:translateY(190px)}}
+.gtbox{position:absolute;left:50%;top:52%;width:104px;height:84px;transform:translate(-50%,-40%) rotate(-8deg)}
+.gtbox i{position:absolute;display:block}
+.gtbox .body{left:6px;right:6px;bottom:0;height:62px;background:linear-gradient(135deg,#2a2d2f,#0d0e0f);border-radius:6px;box-shadow:0 14px 30px rgba(0,0,0,.55)}
+.gtbox .lid{left:0;right:0;top:4px;height:22px;background:linear-gradient(135deg,#34383a,#141516);border-radius:5px;z-index:2;transition:transform .7s cubic-bezier(.3,1.5,.5,1)}
+.gtbox .rib.v{left:50%;width:16px;margin-left:-8px;top:4px;bottom:0;background:linear-gradient(90deg,#0d6b4e,#1fa37a 50%,#0d6b4e);z-index:3;transition:transform .7s}
+.gtbox .bow{left:50%;top:-6px;width:14px;height:12px;margin-left:-7px;border-radius:5px;background:#0d6b4e;z-index:4;transition:transform .7s cubic-bezier(.3,1.5,.5,1)}.gtbox .bow::before,.gtbox .bow::after{content:'';position:absolute;top:-9px;width:24px;height:15px;border:5px solid #1fa37a;border-radius:50%}.gtbox .bow::before{right:9px;transform:rotate(-22deg)}.gtbox .bow::after{left:9px;transform:rotate(22deg)}
+.gtbox.open .lid,.gtbox.open .bow{transform:translateY(-48px) rotate(-18deg)}
+.gtbox.open .rib.v{transform:scaleY(.72);transform-origin:bottom}
+.gtbox.open .body{box-shadow:0 14px 30px rgba(0,0,0,.55),0 -18px 40px rgba(255,205,90,.55)}
+.gtbox.shake{animation:gtsh .25s ease-in-out infinite}
+@keyframes gtsh{0%,100%{transform:translate(-50%,-40%) rotate(-8deg)}25%{transform:translate(-52%,-40%) rotate(-14deg)}75%{transform:translate(-48%,-40%) rotate(-2deg)}}
+.gtbig{font-size:clamp(30px,9vw,42px);font-weight:900;color:#e8c56a;text-transform:uppercase;line-height:1.05;margin-top:4px}
+.gtsub{margin:10px 0 12px;font-size:16px;line-height:1.45}
+.gtbtn{width:100%;min-height:52px;font-size:17px}
+.gtwon{margin:12px 0 6px;padding:12px;border-radius:14px;background:rgba(168,230,60,.1);border:1px solid rgba(168,230,60,.35);font-size:16px}
+.gtwon b{color:var(--acc)}.gtwon small{display:block;color:var(--muted);margin-top:4px}
+.gtf{margin-top:10px;color:var(--muted);font-size:14px}
+.gtopen{text-align:center}
+.gtstage{position:relative;display:block;width:100%;height:200px;margin:14px 0 6px;border:0;border-radius:18px;background:radial-gradient(120% 90% at 50% 60%,#262a2a,#121314);cursor:pointer}
+.gtstage .gtbox{top:50%;zoom:1.3}
+.gtwin{padding:14px;border-radius:16px;background:rgba(168,230,60,.1);border:1px solid rgba(168,230,60,.35);animation:gtin .5s ease-out}
+.gtwin.big{background:rgba(232,197,106,.14);border-color:rgba(232,197,106,.6)}
+.gtwin small{display:block;letter-spacing:.16em;font-weight:800;color:var(--muted)}
+.gtwin b{display:block;font-size:32px;font-weight:900;color:var(--acc);margin:4px 0}.gtwin.big b{color:#e8c56a}
+.gtwin p{margin:0 0 12px}.gtwin .btn{width:100%}
+@keyframes gtin{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.gtart .sn i,.gtbox.shake,.gtwin{animation:none}}

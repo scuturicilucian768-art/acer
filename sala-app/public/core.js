@@ -353,6 +353,42 @@
     const st = db.settings, per = st.aiPer || 3, used = (m.aiUse || []).filter((d) => String(d).slice(0, 7) === t.slice(0, 7)).length;
     return { on: st.aiChar !== false, ready: st.aiChar !== false && !!(ctx && ctx.aiImg), per, left: Math.max(0, per - used), file: m.aiChar || '', styles: AI_STYLES };
   }
+  /* ---------- Christmas Golden Ticket: 100 de cadouri, fiecare membru deschide unul singur ---------- */
+  // [zile gratis, câte cadouri]. Marele premiu (90 de zile) e maximul și există o singură dată.
+  const GT_POOL = [[1, 50], [3, 25], [5, 15], [7, 7], [14, 2], [90, 1]];
+  function gtCfg(db) {
+    const g = (db.gtix = db.gtix || {});
+    if (!g.pool) { g.pool = GT_POOL.map(([days, n]) => ({ days, left: n, total: n })); g.on = true; g.wins = []; }
+    return g;
+  }
+  const gtLeft = (g) => g.pool.reduce((a, x) => a + x.left, 0);
+  function gtPublic(db, m, t) {
+    const g = gtCfg(db), w = g.wins.find((x) => x.memberId === m.id) || null, left = gtLeft(g), total = g.pool.reduce((a, x) => a + x.total, 0);
+    if (!g.on && !w) return null;
+    const big = g.pool.find((x) => x.days === 90);
+    return { on: g.on, left, total, mine: w ? { days: w.days, at: w.at, end: w.end } : null, eligible: !!(m.sub && m.sub.end), bigLeft: big ? big.left : 0 };
+  }
+  // zilele se adaugă la abonament: după ziua de final, sau de azi dacă a expirat
+  function gtApply(m, days, t) {
+    const s = m.sub || {}, base = s.end && s.end >= t ? s.end : add(t, -1);
+    m.sub = { ...s, start: s.start || t, end: add(base, days) }; m.expiryNotified = {};
+    return m.sub.end;
+  }
+  function gtOpen(db, m, t, ctx) {
+    const g = gtCfg(db);
+    const had = g.wins.find((x) => x.memberId === m.id); if (had) return { win: had };
+    if (!g.on) return { err: 'Campania s-a încheiat.' };
+    if (!(m.sub && m.sub.end)) return { err: 'Cadoul e pentru membrii cu abonament. Fă-ți abonament la recepție și revino!' };
+    const left = gtLeft(g); if (!left) return { err: 'Toate cadourile au fost deschise. Mulțumim că ai participat!' };
+    let r = Math.floor(Math.random() * left), tier = g.pool[0];
+    for (const x of g.pool) { if (r < x.left) { tier = x; break; } r -= x.left; }
+    tier.left -= 1;
+    const end = gtApply(m, tier.days, t);
+    const win = { id: ctx.uid('gt'), memberId: m.id, name: m.name, days: tier.days, at: t, end };
+    g.wins.push(win);
+    if (!gtLeft(g)) g.on = false;
+    return { win };
+  }
   function homeFor(db, m, t, ctx) {
     const full = memberFull(db, m, t), d = dailyFor(db, t);
     const program = db.programs.find((p) => p.id === m.programId) || null, nutrition = db.nutrition.find((n) => n.id === m.nutritionId) || null;
@@ -371,7 +407,7 @@
       programs: db.programs.filter((p) => !p.owner || p.owner === m.id).map(({ days, ...p }) => ({ ...p, nDays: days.length })), plans: db.plans.filter((p) => p.active),
       aiChar: aiCharInfo(db, m, t, ctx), slotBk: myBookings(db, m, t), booking: bookPublic(bkCfg(db)), rateDue: rateDue(db, m, t, ctx.time ? ctx.time() : '00:00'),
       board: boardFor(db, m, t), clan: clanSummary(db, m, t), wo: woState(db, m, t, ctx), woRules: woRules(db), waterRem: m.waterRem || { on: false, every: 2 }, crowd: crowdFor(db, t, ctx.time ? ctx.time() : '12:00'), water: (m.water || {})[t] || 0, chatUnread: (m.chat || []).filter((x) => x.from === 'g' && !x.read).length,
-      memberCode: 'GYM:' + m.id, checkinTime: (m.ciAt || {})[t] || null,
+      gtix: gtPublic(db, m, t), memberCode: 'GYM:' + m.id, checkinTime: (m.ciAt || {})[t] || null,
       nutritionPlans: db.nutrition.filter((n) => !n.owner || n.owner === m.id).map(({ meals, ...n }) => n), unread: (m.notifs || []).filter((n) => !n.read).length, checkedInToday: (m.checkins || []).includes(t),
     };
   }
@@ -833,6 +869,10 @@
         return ok(homeFor(db, me, t, ctx), 201);
       }
       if ((r = /^\/api\/me\/booking\/(\w+)$/.exec(p)) && m === 'DELETE') { const b = db.bookings.find((x) => x.id === r[1] && x.memberId === me.id); if (b) b.status = 'anulat'; return ok(homeFor(db, me, t, ctx)); }
+      if (p === '/api/me/gtix' && m === 'POST') {
+        const r = gtOpen(db, me, t, ctx); if (r.err) return no(400, r.err);
+        return ok({ win: r.win, ...homeFor(db, me, t, ctx) });
+      }
       if (p === '/api/me/redeem' && m === 'POST') {
         const rw = db.rewards.find((x) => x.id === body.rewardId && !x.hidden); if (!rw) return no(400, 'Premiu inexistent.');
         if (pointsOf(db, me, t).balance < rw.points) return no(400, 'Nu ai încă destule puncte.');
@@ -846,6 +886,8 @@
     if (!p.startsWith('/api/admin')) return no(404, 'Nu există.');
     if (!s || s.role !== 'admin') return no(401, 'Intră ca administrator.');
     const A = '/api/admin';
+    if (p === A + '/gtix' && m === 'GET') { const g = gtCfg(db); return ok({ on: g.on, pool: g.pool, left: gtLeft(g), wins: g.wins.slice().reverse() }); }
+    if (p === A + '/gtix' && m === 'PUT') { const g = gtCfg(db); g.on = !!body.on && gtLeft(g) > 0; return ok({ on: g.on, pool: g.pool, left: gtLeft(g), wins: g.wins.slice().reverse() }); }
     if (p === A + '/overview' && m === 'GET') {
       const rows = db.members.map((x) => memberRow(db, x, t));
       return ok({
