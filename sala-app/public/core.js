@@ -354,14 +354,14 @@
     return { on: st.aiChar !== false, ready: st.aiChar !== false && !!(ctx && ctx.aiImg), per, left: Math.max(0, per - used), file: m.aiChar || '', styles: AI_STYLES };
   }
   /* ---------- Christmas Golden Ticket: 100 de cadouri, fiecare membru deschide unul singur ---------- */
-  // [zile gratis, câte cadouri]. Marele premiu (70 de zile) e maximul și există o singură dată.
-  const GT_POOL = [[1, 50], [3, 25], [5, 15], [7, 7], [14, 2], [70, 1]];
-  const GT_MAX = 70;
+  // [zile gratis, câte cadouri]: 70 de cadouri în total. Marele premiu (90 de zile) e maximul și există o singură dată.
+  const GT_POOL = [[1, 35], [3, 17], [5, 10], [7, 5], [14, 2], [90, 1]];
   function gtCfg(db) {
     const g = (db.gtix = db.gtix || {});
     if (!g.pool) { g.pool = GT_POOL.map(([days, n]) => ({ days, left: n, total: n })); g.on = true; g.wins = []; }
-    // marele premiu a fost scăzut de la 90 la 70 de zile
-    g.pool.forEach((x) => { if (x.days > GT_MAX) x.days = GT_MAX; });
+    // dacă împărțirea s-a schimbat (era 100 de cadouri), refacem lista, scăzând ce s-a câștigat deja
+    const want = GT_POOL.map(([d, n]) => d + 'x' + n).join(), have = g.pool.map((x) => x.days + 'x' + x.total).join();
+    if (want !== have) g.pool = GT_POOL.map(([days, n]) => ({ days, total: n, left: Math.max(0, n - g.wins.filter((w) => w.days === days || (days === 90 && w.days > 14)).length) }));
     return g;
   }
   const gtLeft = (g) => g.pool.reduce((a, x) => a + x.left, 0);
