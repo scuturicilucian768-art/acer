@@ -881,7 +881,7 @@ function gtCard() {
     : `<p class="gtsub">Moșul a pregătit ${g.total} de cadouri. Mai sunt <b>${g.left}</b>. Descoperă-l pe al tău!</p><button class="btn btn-acc gtbtn" id="gtGo">🎁 Deschide cadoul</button>`;
   return `<div class="gt"><div class="gtk">${esc(S().name || 'Fitness Empire')}</div><h2 class="gth">Christmas Golden Ticket</h2>
     <div class="gtart">${gtBox(!!g.mine)}<span class="sn" aria-hidden="true">${'<i></i>'.repeat(14)}</span></div>
-    <div class="gtk">Marele premiu</div><div class="gtbig">90 de zile gratis</div>${g.bigLeft ? '' : (g.mine && g.mine.days === 90 ? '' : '<div class="gtk" style="margin-top:4px">deja câștigat</div>')}
+    <div class="gtk">Marele premiu</div><div class="gtbig">${g.bigDays || 70} de zile gratis</div>${g.bigLeft ? '' : (g.mine && g.mine.days === 90 ? '' : '<div class="gtk" style="margin-top:4px">deja câștigat</div>')}
     ${foot}<div class="gtf">Strong body, strong mind.</div></div>`;
 }
 function openGift() {
@@ -894,7 +894,7 @@ function openGift() {
     if (busy) return; busy = true;
     const box = $('.gtbox', el); box.classList.add('shake');
     let r; try { r = await api('/api/me/gtix', { method: 'POST', body: {} }); } catch (e) { box.classList.remove('shake'); busy = false; $('#gtRes', el).innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
-    H = r; const w = r.win, big = w.days === 90;
+    H = r; const w = r.win, big = w.days === (g.bigDays || 70);
     setTimeout(() => {
       box.classList.remove('shake'); box.classList.add('open'); confetti(); if (big) setTimeout(confetti, 500);
       $('#gtTap', el).disabled = true;

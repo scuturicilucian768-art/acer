@@ -345,7 +345,7 @@
   }
   function memberFull(db, m, t) {
     const { pass, push, ...r } = m;
-    return { ...r, genA: m.genA || null, pushOn: (push || []).length > 0, subscription: subOf(db, m, t), streak: streak(m, t), maxStreak: maxStreak(m), weekCount: weekCount(m, t), points: pointsOf(db, m, t), badges: badgesOf(m, t), lastActive: lastActive(m), rank: rankOf(pointsOf(db, m, t).earned) };
+    return { ...r, genA: m.genA || null, pushOn: (push || []).length > 0, subscription: subOf(db, m, t), gtWin: ((db.gtix || {}).wins || []).find((w) => w.memberId === m.id) || null, streak: streak(m, t), maxStreak: maxStreak(m), weekCount: weekCount(m, t), points: pointsOf(db, m, t), badges: badgesOf(m, t), lastActive: lastActive(m), rank: rankOf(pointsOf(db, m, t).earned) };
   }
   /* ---------- caracterul AI din poză ---------- */
   const AI_STYLES = ['3D animat', 'Supererou', 'Anime', 'Realist'];
@@ -354,19 +354,22 @@
     return { on: st.aiChar !== false, ready: st.aiChar !== false && !!(ctx && ctx.aiImg), per, left: Math.max(0, per - used), file: m.aiChar || '', styles: AI_STYLES };
   }
   /* ---------- Christmas Golden Ticket: 100 de cadouri, fiecare membru deschide unul singur ---------- */
-  // [zile gratis, câte cadouri]. Marele premiu (90 de zile) e maximul și există o singură dată.
-  const GT_POOL = [[1, 50], [3, 25], [5, 15], [7, 7], [14, 2], [90, 1]];
+  // [zile gratis, câte cadouri]. Marele premiu (70 de zile) e maximul și există o singură dată.
+  const GT_POOL = [[1, 50], [3, 25], [5, 15], [7, 7], [14, 2], [70, 1]];
+  const GT_MAX = 70;
   function gtCfg(db) {
     const g = (db.gtix = db.gtix || {});
     if (!g.pool) { g.pool = GT_POOL.map(([days, n]) => ({ days, left: n, total: n })); g.on = true; g.wins = []; }
+    // marele premiu a fost scăzut de la 90 la 70 de zile
+    g.pool.forEach((x) => { if (x.days > GT_MAX) x.days = GT_MAX; });
     return g;
   }
   const gtLeft = (g) => g.pool.reduce((a, x) => a + x.left, 0);
   function gtPublic(db, m, t) {
     const g = gtCfg(db), w = g.wins.find((x) => x.memberId === m.id) || null, left = gtLeft(g), total = g.pool.reduce((a, x) => a + x.total, 0);
     if (!g.on && !w) return null;
-    const big = g.pool.find((x) => x.days === 90);
-    return { on: g.on, left, total, mine: w ? { days: w.days, at: w.at, end: w.end } : null, eligible: !!(m.sub && m.sub.end), bigLeft: big ? big.left : 0 };
+    const big = g.pool.reduce((a, x) => (x.days > a.days ? x : a), g.pool[0]);
+    return { on: g.on, left, total, mine: w ? { days: w.days, at: w.at, end: w.end } : null, eligible: !!(m.sub && m.sub.end), bigLeft: big.left, bigDays: big.days };
   }
   // zilele se adaugă la abonament: după ziua de final, sau de azi dacă a expirat
   function gtApply(m, days, t) {
