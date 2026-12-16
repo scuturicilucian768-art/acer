@@ -65,7 +65,30 @@
   function pointsOf(db, m, t) {
     const earned = (m.workouts || []).filter(okW).length * 10 + (m.checkins || []).length * 5 + Object.values(m.challenges || {}).filter(Boolean).length * 5 + badgesOf(m, t).filter((b) => b.earned).length * 50;
     const spent = db.redemptions.filter((r) => r.memberId === m.id && r.status !== 'refuzat').reduce((a, r) => a + r.points, 0);
-    return { earned, spent, balance: Math.max(0, earned - spent) };
+    const lost = m.ptsLost || 0, x = ptsExpiry(db, m);
+    return { earned, spent, lost, balance: Math.max(0, earned - spent - lost), expireAt: x ? x.deadline : null, lostLog: (m.ptsLostLog || []).filter((l) => !l.restored).slice(-3) };
+  }
+  /* ---------- Expirarea punctelor: dacă abonamentul nu e reînnoit la timp, punctele strânse se pierd ---------- */
+  // ptsExpire (implicit pornit) și ptsGrace = câte zile după expirarea abonamentului mai are membrul ca să-l reînnoiască (implicit 3)
+  const ptsW = (n) => `${n} ${n % 100 >= 20 || (n >= 100 && n % 100 === 0) ? 'de ' : ''}${n === 1 ? 'punct' : 'puncte'}`;
+  const ptsGrace = (db) => { const g = Number((db.settings || {}).ptsGrace); return Number.isFinite(g) && g >= 0 ? Math.min(30, Math.round(g)) : 3; };
+  function ptsExpiry(db, m) {
+    const st = db.settings || {}; if (st.ptsExpire === false || !m.sub || !m.sub.end) return null;
+    let deadline = add(m.sub.end, ptsGrace(db));
+    // cine avea abonamentul deja expirat când a pornit regula primește și el aceeași perioadă, de la pornire
+    if (st.ptsSince && deadline < add(st.ptsSince, ptsGrace(db))) deadline = add(st.ptsSince, ptsGrace(db));
+    return { deadline, subEnd: m.sub.end };
+  }
+  // rulează zilnic: după termen, punctele rămase se pierd (o singură dată pentru fiecare expirare)
+  function ptsSweep(db, ctx, m, t) {
+    const x = ptsExpiry(db, m); if (!x || t <= x.deadline || m.ptsCheckedEnd === x.subEnd) return false;
+    m.ptsCheckedEnd = x.subEnd;
+    const bal = pointsOf(db, m, t).balance; if (bal <= 0) return true;
+    m.ptsLost = (m.ptsLost || 0) + bal;
+    (m.ptsLostLog = m.ptsLostLog || []).push({ id: ctx.uid('pl'), at: t, pts: bal, subEnd: x.subEnd });
+    const first = String(m.name || '').split(' ')[0];
+    notify(db, ctx, [m], 'Punctele tale au expirat', `${first}, abonamentul tău a expirat pe ${x.subEnd.split('-').reverse().join('.')} și nu a fost reînnoit la timp, așa că ai pierdut ${ptsW(bal)}. Reînnoiește-l și începe să strângi din nou! 💪`, 'abonament');
+    return true;
   }
   function dailyFor(db, d) { return db.daily[d] || db.dailyLib[hashStr(d) % db.dailyLib.length]; }
   function weeklyGoals(m, t) {
@@ -889,6 +912,19 @@
     if (!p.startsWith('/api/admin')) return no(404, 'Nu există.');
     if (!s || s.role !== 'admin') return no(401, 'Intră ca administrator.');
     const A = '/api/admin';
+    if (p === A + '/points' && m === 'GET') {
+      const lost = []; for (const x of db.members) for (const l of x.ptsLostLog || []) lost.push({ ...l, memberId: x.id, name: x.name });
+      lost.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      const soon = db.members.map((x) => ({ x, e: ptsExpiry(db, x) })).filter((o) => o.e && t <= o.e.deadline && o.e.subEnd <= add(t, 3)).map((o) => ({ memberId: o.x.id, name: o.x.name, subEnd: o.e.subEnd, deadline: o.e.deadline, pts: pointsOf(db, o.x, t).balance })).filter((o) => o.pts > 0).sort((a, b) => a.deadline.localeCompare(b.deadline));
+      return ok({ on: db.settings.ptsExpire !== false, grace: ptsGrace(db), lost: lost.slice(0, 40), soon });
+    }
+    if (p === A + '/points/restore' && m === 'POST') {
+      const x = db.members.find((y) => y.id === body.memberId), l = x && (x.ptsLostLog || []).find((y) => y.id === body.id);
+      if (!l || l.restored) return no(404, 'Nu există.');
+      l.restored = t; x.ptsLost = Math.max(0, (x.ptsLost || 0) - l.pts);
+      notify(db, ctx, [x], 'Ți-am redat punctele 🎉', `${ptsW(l.pts)} sunt din nou în contul tău.`, 'abonament');
+      return ok({ ok: true });
+    }
     if (p === A + '/gtix' && m === 'GET') { const g = gtCfg(db); return ok({ on: g.on, pool: g.pool, left: gtLeft(g), wins: g.wins.slice().reverse() }); }
     if (p === A + '/gtix' && m === 'PUT') { const g = gtCfg(db); g.on = !!body.on && gtLeft(g) > 0; return ok({ on: g.on, pool: g.pool, left: gtLeft(g), wins: g.wins.slice().reverse() }); }
     if (p === A + '/overview' && m === 'GET') {
@@ -1018,6 +1054,8 @@
       if (body.signup !== undefined) st.signup = body.signup === true || body.signup === 'true';
       if (body.aiChar !== undefined) st.aiChar = body.aiChar === true || body.aiChar === 'true';
       if (body.aiPer !== undefined) st.aiPer = num(body.aiPer, 1, 20) || 3;
+      if (body.ptsExpire !== undefined) st.ptsExpire = body.ptsExpire === true || body.ptsExpire === 'true';
+      if (body.ptsGrace !== undefined) st.ptsGrace = Math.min(30, Math.max(0, Math.round(Number(body.ptsGrace) || 0)));
       if (body.woMin !== undefined) st.woMin = Math.max(0, Math.min(120, Math.round(+body.woMin) || 0));
       if (body.woCheckin !== undefined) st.woCheckin = body.woCheckin === true || body.woCheckin === 'true';
       if (body.idleHour !== undefined) st.idleHour = num(body.idleHour, 6, 22) || 17;
@@ -1153,6 +1191,8 @@
     if (st.checkinDate !== t) { st.checkinCode = String(1000 + Math.floor(ctx.rand() * 9000)); st.checkinDate = t; dirty = true; }
     if (st.checkinFixedV !== 1) { st.checkinFixed = '5HHBBG'; st.checkinFixedV = 1; dirty = true; } // codul de pe afișul tipărit trimis sălii
     if (!st.checkinFixed) { st.checkinFixed = fixedCode(ctx); dirty = true; }
+    if (!st.ptsSince) { st.ptsSince = t; dirty = true; }
+    for (const m of db.members) if (ptsSweep(db, ctx, m, t)) dirty = true;
     // reamintire cu o oră înainte de ora rezervată
     if (db.slotBk && db.slotBk.length && ctx.time) { const c = bkCfg(db), nowM = toMin(ctx.time()); for (const b of db.slotBk) { if (b.status !== 'ok' || b.date !== t || b.askR) continue; const after = nowM - (toMin(b.time) + c.dur); if (after >= 30 && after < 180) { b.askR = true; dirty = true; const mem = db.members.find((x) => x.id === b.memberId); if (mem) notify(db, ctx, [mem], 'Cum a fost antrenamentul? ⭐', `Spune-ne în 5 secunde cum a fost ora de la ${b.time}${c.coach ? ' cu ' + c.coach : ''}. Ne ajută să fim mai buni.`, 'evaluare', '/app.html'); } } }
     if (db.slotBk && db.slotBk.length && ctx.time) { const nowM = toMin(ctx.time()); for (const b of db.slotBk) { if (b.status !== 'ok' || b.date !== t || b.rem) continue; const left = toMin(b.time) - nowM; if (left <= 60 && left > 0) { b.rem = true; dirty = true; const mem = db.members.find((x) => x.id === b.memberId); if (mem) notify(db, ctx, [mem], 'Ne vedem într-o oră 💪', `Ai rezervare azi la ${b.time}. Dacă nu mai poți veni, anulează din aplicație, ca să eliberezi locul.`, 'programare', '/app.html'); } } }
@@ -1201,7 +1241,9 @@
         d0: ['Abonamentul expiră azi', `${first}, azi e ultima zi a abonamentului tău. Reînnoiește-l la recepție și continuă antrenamentele. 💪`],
         exp: ['Abonamentul tău a expirat', `${first}, abonamentul tău a expirat pe ${end}. Te așteptăm la recepție să-l reînnoiești. Nu lăsa progresul să se piardă! 💪`],
       }[key];
-      notify(db, ctx, [m], N[0], N[1], 'abonament');
+      const px = ptsExpiry(db, m), bal = px ? pointsOf(db, m, t).balance : 0;
+      const warn = px && bal > 0 && t <= px.deadline ? ` Atenție: dacă nu-l reînnoiești până pe ${px.deadline.split('-').reverse().join('.')}, pierzi ${ptsW(bal)} strânse.` : '';
+      notify(db, ctx, [m], N[0], N[1] + warn, 'abonament');
     }
     return dirty;
   }

@@ -871,6 +871,14 @@ function ring3d(v) {
   raf = requestAnimationFrame(loop);
 }
 
+function ptsNote(me) {
+  const P = me.points, s = me.subscription || {}, last = (P.lostLog || []).slice(-1)[0];
+  if (P.expireAt && P.balance > 0 && s.end && s.daysLeft <= 7) return `<div class="note warn" style="margin:10px 0;padding:12px 14px;border-radius:14px;background:rgba(245,180,60,.1);border:1px solid rgba(245,180,60,.35);font-size:.9rem">⏳ Punctele tale expiră dacă nu reînnoiești abonamentul până pe <b>${fdate(P.expireAt, true)}</b>. Treci pe la recepție ca să nu pierzi ${ptsW(P.balance)}.</div>`;
+  if (last && diffDays(last.at) <= 14) return `<div class="note" style="margin:10px 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:.9rem">Ai pierdut ${ptsW(last.pts)} pe ${fdate(last.at, true)}, pentru că abonamentul nu a fost reînnoit la timp.</div>`;
+  return '';
+}
+const ptsW = (n) => `${n} ${n % 100 >= 20 || (n >= 100 && n % 100 === 0) ? 'de ' : ''}${n === 1 ? 'punct' : 'puncte'}`;
+const diffDays = (d) => Math.round((Date.now() - new Date(d + 'T12:00:00').getTime()) / 864e5);
 /* ───── Christmas Golden Ticket ───── */
 const gtBox = (open) => `<div class="gtbox${open ? ' open' : ''}" aria-hidden="true"><i class="lid"></i><i class="body"></i><i class="rib v"></i><i class="bow"></i></div>`;
 function gtCard() {
@@ -2107,7 +2115,7 @@ function vProgress(v) {
     <div class="sec"><h2>Insigne</h2><small class="muted">${me.badges.filter((b) => b.earned).length}/${me.badges.length}</small></div>
     <div class="badges">${me.badges.map((b) => `<button class="bdg ${b.earned ? 'on' : ''}" data-bd="${b.id}"><span>${b.icon}</span><small>${esc(b.name)}</small></button>`).join('')}</div>
     <div class="sec"><h2>Puncte și premii</h2><button id="lb2">Clasament</button></div>
-    <div class="hero-pts"><span style="color:var(--amber)">${IC('star', 40)}</span><div class="grow"><b data-count="${me.points.balance}">0</b><div class="muted" style="font-size:.86rem">puncte disponibile · ${me.points.earned} câștigate în total</div></div></div>
+    <div class="hero-pts"><span style="color:var(--amber)">${IC('star', 40)}</span><div class="grow"><b data-count="${me.points.balance}">0</b><div class="muted" style="font-size:.86rem">puncte disponibile · ${me.points.earned} câștigate în total</div></div></div>${ptsNote(me)}
     <p class="muted" style="font-size:.84rem">Antrenament +10 · Check-in +5 · Provocarea zilei +5 · Insignă +50</p>
     <div class="list">${H.rewards.map((r) => `<div class="reward"><span class="ico" style="color:var(--amber)">${IC('gift', 20)}</span><div class="grow"><b>${esc(r.name)}</b><div class="muted" style="font-size:.84rem">${esc(r.desc || '')}</div><div class="bar-p" style="margin-top:6px;height:5px"><i style="width:${Math.min(1, me.points.balance / r.points) * 100}%;background:var(--amber)"></i></div></div><button class="btn btn-sm ${me.points.balance >= r.points ? 'btn-acc' : ''}" data-rw="${r.id}" ${me.points.balance >= r.points ? '' : 'disabled'}>${r.points} p</button></div>`).join('')}</div>
     ${H.redemptions.length ? `<div class="list" style="margin-top:10px">${H.redemptions.map((r) => `<div class="row muted" style="font-size:.86rem"><span class="grow">${esc(r.name)} · ${fdate(r.at)}</span><span class="chip ${r.status === 'acordat' ? 'ok' : r.status === 'refuzat' ? 'bad' : 'warn'}">${r.status === 'nou' ? 'Ridică de la recepție' : r.status}</span></div>`).join('')}</div>` : ''}`;
