@@ -392,7 +392,7 @@
     const g = gtCfg(db), w = g.wins.find((x) => x.memberId === m.id) || null, left = gtLeft(g), total = g.pool.reduce((a, x) => a + x.total, 0);
     if (!g.on && !w) return null;
     const big = g.pool.reduce((a, x) => (x.days > a.days ? x : a), g.pool[0]);
-    return { on: g.on, left, total, mine: w ? { days: w.days, at: w.at, end: w.end } : null, eligible: !!(m.sub && m.sub.end), bigLeft: big.left, bigDays: big.days };
+    return { on: g.on, left, total, mine: w ? { days: w.days, at: w.at, end: w.end } : null, eligible: !!(m.sub && m.sub.end && m.sub.end >= t), bigLeft: big.left, bigDays: big.days };
   }
   // zilele se adaugă la abonament: după ziua de final, sau de azi dacă a expirat
   function gtApply(m, days, t) {
@@ -404,7 +404,7 @@
     const g = gtCfg(db);
     const had = g.wins.find((x) => x.memberId === m.id); if (had) return { win: had };
     if (!g.on) return { err: 'Campania s-a încheiat.' };
-    if (!(m.sub && m.sub.end)) return { err: 'Cadoul e pentru membrii cu abonament. Fă-ți abonament la recepție și revino!' };
+    if (!(m.sub && m.sub.end && m.sub.end >= t)) return { err: 'Cadoul e pentru membrii cu abonament activ. Reînnoiește-l la recepție și apoi deschide-ți cadoul!' };
     const left = gtLeft(g); if (!left) return { err: 'Toate cadourile au fost deschise. Mulțumim că ai participat!' };
     let r = Math.floor(Math.random() * left), tier = g.pool[0];
     for (const x of g.pool) { if (r < x.left) { tier = x; break; } r -= x.left; }

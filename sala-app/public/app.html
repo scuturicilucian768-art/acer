@@ -894,7 +894,7 @@ function gtCard() {
 }
 function openGift() {
   const g = H.gtix;
-  if (!g.eligible) return sheet(`<h2>Cadoul e pentru membrii cu abonament</h2><p class="muted">Fă-ți abonament la recepție și apoi deschide-ți cadoul din aplicație. Fiecare membru poate deschide un singur cadou.</p>`);
+  if (!g.eligible) return sheet(`<h2>Cadoul e pentru membrii cu abonament activ</h2><p class="muted">${(H.me.subscription || {}).end ? 'Abonamentul tău a expirat. Reînnoiește-l la recepție' : 'Fă-ți abonament la recepție'} și apoi deschide-ți cadoul din aplicație. Fiecare membru poate deschide un singur cadou.</p>`);
   const el = sheet(`<div class="gtopen"><div class="gtk">Christmas Golden Ticket</div><h2 style="padding:0;margin:6px 0 4px">Atinge cadoul</h2><p class="muted small" style="margin:0">Poți deschide un singur cadou.</p>
     <button class="gtstage" id="gtTap" aria-label="Deschide cadoul">${gtBox(false)}</button><div id="gtRes" aria-live="polite"></div></div>`);
   let busy = false;
