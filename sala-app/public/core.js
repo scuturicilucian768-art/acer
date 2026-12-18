@@ -68,6 +68,27 @@
     const lost = m.ptsLost || 0, x = ptsExpiry(db, m);
     return { earned, spent, lost, balance: Math.max(0, earned - spent - lost), expireAt: x ? x.deadline : null, lostLog: (m.ptsLostLog || []).filter((l) => !l.restored).slice(-3) };
   }
+  /* ---------- Fidelitate (Empire Loyalty): reducere la reînnoire după vechime ---------- */
+  // Nivelul vine din vechimea fără pauză (abonamentul reînnoit la timp) sau din abonamentul cumpărat (3 luni / 6 luni / 1 an).
+  // Dacă abonamentul nu e reînnoit în zilele de grație, vechimea se pierde și, odată cu ea, reducerea.
+  const LOY_TIERS = [{ k: 't12', months: 12, days: 365, name: 'Aur', icon: '🥇' }, { k: 't6', months: 6, days: 180, name: 'Argint', icon: '🥈' }, { k: 't3', months: 3, days: 90, name: 'Bronz', icon: '🥉' }];
+  function loyCfg(db) {
+    const L = (db.settings || {}).loyalty || {}, pct = (v, d) => { const x = num(v, 0, 90); return x == null ? d : Math.round(x); };
+    return { on: L.on !== false, t3: pct(L.t3, 10), t6: pct(L.t6, 15), t12: pct(L.t12, 20) };
+  }
+  function loyaltyOf(db, m, t) {
+    const c = loyCfg(db); if (!c.on || !m.sub || !m.sub.end) return null;
+    const deadline = add(m.sub.end, ptsGrace(db)), alive = t <= deadline;
+    const since = m.loyalSince !== undefined ? m.loyalSince : m.sub.start || null;
+    const tenure = alive && since ? Math.max(0, diff(t, since)) : 0;
+    const plan = db.plans.find((p) => p.id === m.sub.planId), pd = plan ? plan.days || 0 : 0;
+    const T = alive ? LOY_TIERS.find((x) => tenure >= x.days || pd >= x.days) : null;
+    const tier = T && c[T.k] > 0 ? { k: T.k, name: T.name, icon: T.icon, months: T.months, pct: c[T.k], byPlan: tenure < T.days } : null;
+    const N = LOY_TIERS.slice().reverse().find((x) => x.days > (tier ? LOY_TIERS.find((y) => y.k === tier.k).days : 0) && c[x.k] > 0);
+    const next = N ? { name: N.name, icon: N.icon, months: N.months, pct: c[N.k], daysTo: Math.max(0, N.days - tenure) } : null;
+    const prices = db.plans.filter((p) => p.active !== false && p.price > 0 && p.days >= 28).map((p) => ({ id: p.id, name: p.name, days: p.days, price: p.price, final: tier ? Math.round(p.price * (100 - tier.pct) / 100) : p.price }));
+    return { tier, next, tenureDays: tenure, since, end: m.sub.end, deadline, alive, prices, planId: m.sub.planId || null };
+  }
   /* ---------- Expirarea punctelor: dacă abonamentul nu e reînnoit la timp, punctele strânse se pierd ---------- */
   // ptsExpire (implicit pornit) și ptsGrace = câte zile după expirarea abonamentului mai are membrul ca să-l reînnoiască (implicit 3)
   const ptsW = (n) => `${n} ${n % 100 >= 20 || (n >= 100 && n % 100 === 0) ? 'de ' : ''}${n === 1 ? 'punct' : 'puncte'}`;
@@ -368,7 +389,7 @@
   }
   function memberFull(db, m, t) {
     const { pass, push, ...r } = m;
-    return { ...r, genA: m.genA || null, pushOn: (push || []).length > 0, subscription: subOf(db, m, t), gtWin: ((db.gtix || {}).wins || []).find((w) => w.memberId === m.id) || null, streak: streak(m, t), maxStreak: maxStreak(m), weekCount: weekCount(m, t), points: pointsOf(db, m, t), badges: badgesOf(m, t), lastActive: lastActive(m), rank: rankOf(pointsOf(db, m, t).earned) };
+    return { ...r, genA: m.genA || null, pushOn: (push || []).length > 0, subscription: subOf(db, m, t), loyalty: loyaltyOf(db, m, t), gtWin: ((db.gtix || {}).wins || []).find((w) => w.memberId === m.id) || null, streak: streak(m, t), maxStreak: maxStreak(m), weekCount: weekCount(m, t), points: pointsOf(db, m, t), badges: badgesOf(m, t), lastActive: lastActive(m), rank: rankOf(pointsOf(db, m, t).earned) };
   }
   /* ---------- caracterul AI din poză ---------- */
   const AI_STYLES = ['3D animat', 'Supererou', 'Anime', 'Realist'];
@@ -433,7 +454,7 @@
       programs: db.programs.filter((p) => !p.owner || p.owner === m.id).map(({ days, ...p }) => ({ ...p, nDays: days.length })), plans: db.plans.filter((p) => p.active),
       aiChar: aiCharInfo(db, m, t, ctx), slotBk: myBookings(db, m, t), booking: bookPublic(bkCfg(db)), rateDue: rateDue(db, m, t, ctx.time ? ctx.time() : '00:00'),
       board: boardFor(db, m, t), clan: clanSummary(db, m, t), wo: woState(db, m, t, ctx), woRules: woRules(db), waterRem: m.waterRem || { on: false, every: 2 }, crowd: crowdFor(db, t, ctx.time ? ctx.time() : '12:00'), water: (m.water || {})[t] || 0, chatUnread: (m.chat || []).filter((x) => x.from === 'g' && !x.read).length,
-      gtix: gtPublic(db, m, t), memberCode: 'GYM:' + m.id, checkinTime: (m.ciAt || {})[t] || null,
+      gtix: gtPublic(db, m, t), loyalty: loyaltyOf(db, m, t), memberCode: 'GYM:' + m.id, checkinTime: (m.ciAt || {})[t] || null,
       nutritionPlans: db.nutrition.filter((n) => !n.owner || n.owner === m.id).map(({ meals, ...n }) => n), unread: (m.notifs || []).filter((n) => !n.read).length, checkedInToday: (m.checkins || []).includes(t),
     };
   }
@@ -524,7 +545,10 @@
     const date = isDate(body.date) ? body.date : t;
     const cur = m.sub && m.sub.end && m.sub.end >= t ? m.sub.end : null;
     const start = cur ? add(cur, 1) : date;
+    // fidelitatea rămâne dacă reînnoiește la timp (până la sfârșitul zilelor de grație)
+    const keepLoy = m.sub && m.sub.end && date <= add(m.sub.end, ptsGrace(db)) && m.loyalSince !== null, since = m.loyalSince !== undefined ? m.loyalSince : m.sub && m.sub.start;
     m.sub = { planId: plan.id, start: cur ? m.sub.start : start, end: add(start, plan.days - 1) };
+    m.loyalSince = keepLoy && since ? since : m.sub.start; m.loyLostFor = null;
     m.subLog = m.subLog || [];
     m.subLog.push({ id: ctx.uid('ab'), date, planId: plan.id });
     m.expiryNotified = {};
@@ -912,6 +936,12 @@
     if (!p.startsWith('/api/admin')) return no(404, 'Nu există.');
     if (!s || s.role !== 'admin') return no(401, 'Intră ca administrator.');
     const A = '/api/admin';
+    if (p === A + '/loyalty' && m === 'GET') {
+      const cnt = { t3: 0, t6: 0, t12: 0 }, risk = [];
+      for (const x of db.members) { const L = loyaltyOf(db, x, t); if (!L || !L.tier) continue; cnt[L.tier.k]++; if (diff(L.end, t) <= 3) risk.push({ memberId: x.id, name: x.name, tier: L.tier, end: L.end, deadline: L.deadline }); }
+      risk.sort((a, b) => a.deadline.localeCompare(b.deadline));
+      return ok({ ...loyCfg(db), grace: ptsGrace(db), cnt, risk });
+    }
     if (p === A + '/points' && m === 'GET') {
       const lost = []; for (const x of db.members) for (const l of x.ptsLostLog || []) lost.push({ ...l, memberId: x.id, name: x.name });
       lost.sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -974,6 +1004,7 @@
         if (body.tags !== undefined) mem.tags = (Array.isArray(body.tags) ? body.tags : String(body.tags).split(',')).map((x) => clean(x, 30)).filter(Boolean);
         if (body.programId !== undefined) mem.programId = body.programId;
         if (body.nutritionId !== undefined) mem.nutritionId = body.nutritionId;
+        if (body.subEnd !== undefined && isDate(body.subEnd) && mem.loyalSince === null) mem.loyalSince = t;
         if (body.subEnd !== undefined && isDate(body.subEnd)) { mem.sub = { ...(mem.sub || {}), end: body.subEnd, start: (mem.sub && mem.sub.start) || t }; mem.expiryNotified = {}; }
         let pw = null; if (body.resetPassword) { pw = String(body.password || '').trim() || phoneKey(mem.phone).slice(-4); mem.pass = ctx.hash(pw); }
         return ok({ member: memberFull(db, mem, t), password: pw });
@@ -1054,6 +1085,7 @@
       if (body.signup !== undefined) st.signup = body.signup === true || body.signup === 'true';
       if (body.aiChar !== undefined) st.aiChar = body.aiChar === true || body.aiChar === 'true';
       if (body.aiPer !== undefined) st.aiPer = num(body.aiPer, 1, 20) || 3;
+      if (body.loyalty && typeof body.loyalty === 'object') { const L = body.loyalty, p = (v) => Math.round(num(v, 0, 90) || 0); st.loyalty = { on: L.on === true || L.on === 'true', t3: p(L.t3), t6: p(L.t6), t12: p(L.t12) }; }
       if (body.ptsExpire !== undefined) st.ptsExpire = body.ptsExpire === true || body.ptsExpire === 'true';
       if (body.ptsGrace !== undefined) st.ptsGrace = Math.min(30, Math.max(0, Math.round(Number(body.ptsGrace) || 0)));
       if (body.woMin !== undefined) st.woMin = Math.max(0, Math.min(120, Math.round(+body.woMin) || 0));
@@ -1193,6 +1225,12 @@
     if (!st.checkinFixed) { st.checkinFixed = fixedCode(ctx); dirty = true; }
     if (!st.ptsSince) { st.ptsSince = t; dirty = true; }
     for (const m of db.members) if (ptsSweep(db, ctx, m, t)) dirty = true;
+    // fidelitatea se pierde după zilele de grație fără reînnoire
+    if (loyCfg(db).on) for (const m of db.members) {
+      if (!m.sub || !m.sub.end || t <= add(m.sub.end, ptsGrace(db)) || m.loyLostFor === m.sub.end || m.loyalSince === null) continue;
+      const before = loyaltyOf(db, m, m.sub.end); m.loyalSince = null; m.loyLostFor = m.sub.end; dirty = true;
+      if (before && before.tier) notify(db, ctx, [m], 'Ai pierdut reducerea de fidelitate', `${String(m.name || '').split(' ')[0]}, abonamentul nu a fost reînnoit la timp, așa că reducerea de -${before.tier.pct}% (nivel ${before.tier.name}) s-a pierdut. Vechimea pornește de la zero când îl reînnoiești.`, 'abonament');
+    }
     // reamintire cu o oră înainte de ora rezervată
     if (db.slotBk && db.slotBk.length && ctx.time) { const c = bkCfg(db), nowM = toMin(ctx.time()); for (const b of db.slotBk) { if (b.status !== 'ok' || b.date !== t || b.askR) continue; const after = nowM - (toMin(b.time) + c.dur); if (after >= 30 && after < 180) { b.askR = true; dirty = true; const mem = db.members.find((x) => x.id === b.memberId); if (mem) notify(db, ctx, [mem], 'Cum a fost antrenamentul? ⭐', `Spune-ne în 5 secunde cum a fost ora de la ${b.time}${c.coach ? ' cu ' + c.coach : ''}. Ne ajută să fim mai buni.`, 'evaluare', '/app.html'); } } }
     if (db.slotBk && db.slotBk.length && ctx.time) { const nowM = toMin(ctx.time()); for (const b of db.slotBk) { if (b.status !== 'ok' || b.date !== t || b.rem) continue; const left = toMin(b.time) - nowM; if (left <= 60 && left > 0) { b.rem = true; dirty = true; const mem = db.members.find((x) => x.id === b.memberId); if (mem) notify(db, ctx, [mem], 'Ne vedem într-o oră 💪', `Ai rezervare azi la ${b.time}. Dacă nu mai poți veni, anulează din aplicație, ca să eliberezi locul.`, 'programare', '/app.html'); } } }
@@ -1242,7 +1280,8 @@
         exp: ['Abonamentul tău a expirat', `${first}, abonamentul tău a expirat pe ${end}. Te așteptăm la recepție să-l reînnoiești. Nu lăsa progresul să se piardă! 💪`],
       }[key];
       const px = ptsExpiry(db, m), bal = px ? pointsOf(db, m, t).balance : 0;
-      const warn = px && bal > 0 && t <= px.deadline ? ` Atenție: dacă nu-l reînnoiești până pe ${px.deadline.split('-').reverse().join('.')}, pierzi ${ptsW(bal)} strânse.` : '';
+      const ly = loyaltyOf(db, m, t), dl = (px || ly || {}).deadline, lose = [px && bal > 0 && t <= px.deadline ? ptsW(bal) + ' strânse' : '', ly && ly.tier ? `reducerea de fidelitate de -${ly.tier.pct}% (nivel ${ly.tier.name})` : ''].filter(Boolean);
+      const warn = dl && lose.length ? ` Atenție: dacă nu-l reînnoiești până pe ${dl.split('-').reverse().join('.')}, pierzi ${lose.join(' și ')}.` : '';
       notify(db, ctx, [m], N[0], N[1] + warn, 'abonament');
     }
     return dirty;

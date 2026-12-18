@@ -233,3 +233,16 @@ textarea.input{min-height:90px;resize:vertical}
 .gtwin p{margin:0 0 12px}.gtwin .btn{width:100%}
 @keyframes gtin{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.gtart .sn i,.gtbox.shake,.gtwin{animation:none}}
+
+/* Empire Loyalty */
+.ly{margin-top:12px;background:#121813;border:1px solid rgba(168,230,60,.22);border-radius:22px;padding:18px}
+.ly .acc{color:var(--acc)}
+.lyk{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-top:6px}
+.lyb{font-size:.8rem;font-weight:800;padding:5px 10px;border-radius:99px;background:rgba(168,230,60,.12);color:var(--acc)}
+.lyh{margin:10px 0 8px;color:var(--acc);font-size:1.45rem;font-weight:800;line-height:1.15;padding:0}
+.lyp{display:flex;align-items:baseline;gap:10px}.lyp b{font-size:2.2rem;font-weight:900}.lyp s{color:var(--muted);font-size:1.15rem}.lyp .acc{font-size:1.2rem;font-weight:700}
+.ly hr{border:0;border-top:1px solid var(--line2);margin:16px 0}
+.lycd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lycd div{background:rgba(168,230,60,.07);border-radius:12px;padding:12px 6px;text-align:center}
+.lycd b{display:block;font-size:1.9rem;font-weight:900;color:var(--acc);font-variant-numeric:tabular-nums}.lycd small{color:var(--muted)}
+.lygo{min-height:52px;font-size:1rem;font-weight:800;text-transform:uppercase}
+.lyt{margin:8px 0 12px}.lybar{height:8px;border-radius:9px;background:var(--line2);overflow:hidden}.lybar i{display:block;height:100%;background:var(--acc)}

@@ -879,6 +879,23 @@ function ptsNote(me) {
 }
 const ptsW = (n) => `${n} ${n % 100 >= 20 || (n >= 100 && n % 100 === 0) ? 'de ' : ''}${n === 1 ? 'punct' : 'puncte'}`;
 const diffDays = (d) => Math.round((Date.now() - new Date(d + 'T12:00:00').getTime()) / 864e5);
+/* ───── Fidelitate (Empire Loyalty) ───── */
+function loyLeft(L) { const end = new Date(L.end + 'T23:59:59'); return Math.max(0, end.getTime() - Date.now()); }
+function loyCard() {
+  const L = H.me.loyalty; if (!L || !L.alive) return '';
+  const cur = L.prices.find((p) => p.id === L.planId) || L.prices[0], ms = loyLeft(L), soon = ms < 7 * 864e5;
+  const cd = `<div class="lycd" id="lyCd">${[['Zile', Math.floor(ms / 864e5)], ['Ore', Math.floor(ms / 36e5) % 24], ['Minute', Math.floor(ms / 6e4) % 60]].map(([l, v]) => `<div><b>${String(v).padStart(2, '0')}</b><small>${l}</small></div>`).join('')}</div>`;
+  if (!L.tier) return L.next ? `<div class="ly"><div class="lyk">Empire Loyalty</div><p class="lyt" style="font-size:1.05rem">Încă <b>${L.next.daysTo} ${L.next.daysTo === 1 ? 'zi' : 'zile'}</b> fără pauză și primești <b class="acc">-${L.next.pct}%</b> la reînnoire ${L.next.icon}</p><div class="lybar"><i style="width:${Math.min(100, Math.round((L.tenureDays / (L.tenureDays + L.next.daysTo || 1)) * 100))}%"></i></div><p class="muted small" style="margin:8px 0 0">Reînnoiește la timp ca vechimea să nu se piardă.</p></div>` : '';
+  return `<div class="ly"><div class="row" style="justify-content:space-between"><div class="lyk acc" style="font-size:.95rem">${esc(S().name || 'Fitness Empire')}</div><span class="lyb">${L.tier.icon} ${L.tier.name}</span></div>
+    <div class="lyk">Empire Loyalty · ${L.tier.byPlan ? `abonament de ${L.tier.months} luni` : `${L.tier.months}+ luni cu noi`}</div>
+    <h3 class="lyh">Beneficiu de fidelitate activ</h3>
+    ${cur ? `<div class="lyp"><b>${cur.final} lei</b><s>${cur.price} lei</s><span class="grow"></span><span class="acc">-${L.tier.pct}%</span></div><small class="muted">${esc(cur.name)}, la reînnoire</small>` : `<div class="lyp"><b class="acc">-${L.tier.pct}%</b><span class="muted" style="font-size:1rem">la reînnoire</span></div>`}
+    <hr><div class="muted" style="margin-bottom:8px">Abonamentul expiră în</div>${cd}
+    <p style="margin:12px 0">${soon ? `Reînnoiește până pe <b>${fdate(L.deadline, true)}</b> ca să păstrezi reducerea. După, se pierde.` : 'Reînnoiește înainte de expirare ca să păstrezi tariful preferențial.'}</p>
+    <button class="btn btn-acc btn-block lygo" id="lyGo">Reînnoiește abonamentul</button></div>`;
+}
+let lyTm = null;
+function loyTick() { clearInterval(lyTm); if (!$('#lyCd')) return; lyTm = setInterval(() => { const L = H.me.loyalty, el = $('#lyCd'); if (!el || !L) return clearInterval(lyTm); const ms = loyLeft(L), v = [Math.floor(ms / 864e5), Math.floor(ms / 36e5) % 24, Math.floor(ms / 6e4) % 60]; el.querySelectorAll('b').forEach((b, i) => (b.textContent = String(v[i]).padStart(2, '0'))); }, 20000); }
 /* ───── Christmas Golden Ticket ───── */
 const gtBox = (open) => `<div class="gtbox${open ? ' open' : ''}" aria-hidden="true"><i class="lid"></i><i class="body"></i><i class="rib v"></i><i class="bow"></i></div>`;
 function gtCard() {
@@ -925,6 +942,7 @@ function vHome(v) {
     <div class="hello" style="text-align:center;padding-top:6px"><small>${esc(fday(H.today))}</small><h1>${hi}, ${esc(first)}</h1></div>${H.me.subscription && H.me.subscription.state === 'none' ? `<div class="banner" style="margin-top:6px;border-color:color-mix(in srgb,var(--amber) 45%,transparent)"><span class="bi" style="color:var(--amber)">${IC('card', 20)}</span><div class="grow"><b>Abonamentul tău nu e activ încă</b><div class="muted" style="font-size:.84rem">Treci pe la recepție: plătești acolo și ți-l activează pe loc. Până atunci poți explora aplicația.</div></div></div>` : ''}
     <div>${installBanner()}${cardHtml()}</div>
     ${gtCard()}
+    ${loyCard()}
     <div class="qa">
       <button id="qaC" class="${H.checkedInToday ? 'done' : ''}"><span class="q">${IC(H.checkedInToday ? 'check' : 'qr', 22)}</span>${H.checkedInToday ? 'Ești la sală' : 'Check-in'}</button>
       <button id="qaT"><span class="q">${IC('dumbbell', 22)}</span>Antrenează-te</button>
@@ -971,6 +989,8 @@ function vHome(v) {
   if ($('#slotGo')) $('#slotGo').onclick = () => openSlots();
   if ($('#rateC')) { $$('[data-rs]').forEach((b) => (b.onclick = () => openReview(H.rateDue.id, +b.dataset.rs))); $('#rateX').onclick = async () => { H = await api('/api/me/review', { method: 'POST', body: { skip: true, bookingId: H.rateDue.id } }); render(); }; }
   if ($('#gtGo')) $('#gtGo').onclick = () => openGift();
+  if ($('#lyGo')) $('#lyGo').onclick = () => openSub();
+  loyTick();
   $('#chal').onclick = async () => { const done = !H.daily.done; await act('/api/me/challenge', { done }); if (done) { confetti(); toast('Bravo! +5 puncte'); } render(); };
   $('#qaC').onclick = () => (H.checkedInToday ? toast(`Check-in făcut azi${H.checkinTime ? ' la ' + H.checkinTime : ''}. Spor!`) : openCheckin());
   $('#hero').onclick = (e) => { if (e.target.closest('#hRk')) return openRanks(); openStudio(e.target.closest('#hEd') ? 'card' : 'fig'); };
@@ -1071,8 +1091,9 @@ function openSub() {
   const me = H.me, s = me.subscription;
   sheet(`<h2>Abonamentul meu</h2>${chipFor(s)}
     <div class="g2" style="margin:16px 0"><div class="st"><small>Tip</small><b style="font-size:1.1rem">${esc(s.plan ? s.plan.name : '–')}</b></div><div class="st"><small>Expiră</small><b style="font-size:1.1rem">${s.end ? fdate(s.end, true) : '–'}</b></div><div class="st"><small>Început</small><b style="font-size:1.1rem">${s.start ? fdate(s.start, true) : '–'}</b></div><div class="st"><small>Zile rămase</small><b style="font-size:1.1rem">${s.daysLeft == null ? '–' : Math.max(0, s.daysLeft)}</b></div></div>
-    <h3 style="margin:22px 0 10px">Prețuri</h3><div class="list">${H.plans.map((p) => `<div class="row"><span class="grow">${esc(p.name)}<br><small class="muted">${esc(p.desc || '')}</small></span><b>${lei(p.price)}</b></div>`).join('')}</div>
-    ${S().whatsapp ? `<a class="btn btn-acc btn-block" style="margin-top:18px" href="${waLink(S().whatsapp, `Bună! Sunt ${me.name}. Aș vrea să-mi reînnoiesc abonamentul.`)}" target="_blank" rel="noopener">${IC('chat', 18)} Reînnoiește pe WhatsApp</a>` : ''}`);
+    ${me.loyalty && me.loyalty.tier ? `<div class="ly" style="margin:16px 0 0;padding:14px"><b class="acc">${me.loyalty.tier.icon} Reducere de fidelitate -${me.loyalty.tier.pct}%</b><p class="muted small" style="margin:6px 0 0">O primești dacă reînnoiești până pe <b>${fdate(me.loyalty.deadline, true)}</b>. Spune la recepție că ai nivelul ${me.loyalty.tier.name}.</p></div>` : ''}
+    <h3 style="margin:22px 0 10px">Prețuri${me.loyalty && me.loyalty.tier ? ' pentru tine' : ''}</h3><div class="list">${H.plans.map((p) => { const d = me.loyalty && me.loyalty.tier && (me.loyalty.prices.find((x) => x.id === p.id) || null); return `<div class="row"><span class="grow">${esc(p.name)}<br><small class="muted">${esc(p.desc || '')}</small></span>${d && d.final < d.price ? `<span style="text-align:right"><b class="acc">${lei(d.final)}</b><br><s class="muted small">${lei(p.price)}</s></span>` : `<b>${lei(p.price)}</b>`}</div>`; }).join('')}</div>
+    ${S().whatsapp ? `<a class="btn btn-acc btn-block" style="margin-top:18px" href="${waLink(S().whatsapp, `Bună! Sunt ${me.name}. Aș vrea să-mi reînnoiesc abonamentul.${me.loyalty && me.loyalty.tier ? ` Am reducerea de fidelitate -${me.loyalty.tier.pct}% (nivel ${me.loyalty.tier.name}).` : ''}`)}" target="_blank" rel="noopener">${IC('chat', 18)} Reînnoiește pe WhatsApp</a>` : ''}`);
 }
 /* ── check-in: cod QR sau cod de 4 cifre ── */
 let camStream = null;
